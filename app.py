@@ -4,7 +4,7 @@ from urllib.request import Request, urlopen
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "change-this-secret-key")
-GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwWVUhdXex_Fth2I1Y1Y0ZWoZ1fxqQh6-WMl9CY-QCyc_FKP95su4lUiIVJs1y7bPx20/exec"
+GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwWVUhdXex_Fth2I1Y0ZWoZ1fxqQh6-WMl9CY-QCyc_FKP95su4lUiIVJs1y7bPx20/exec"
 GOOGLE_SCRIPT_SECRET = os.environ.get("GOOGLE_SCRIPT_SECRET", "cox-fc-secret-2026")
 
 def send_to_google_sheets(payload):
