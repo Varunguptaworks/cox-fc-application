@@ -1,70 +1,54 @@
 from flask import Flask, render_template, request, redirect, url_for, flash
-from openpyxl import Workbook, load_workbook
-from pathlib import Path
-from datetime import datetime
-from urllib.parse import urlparse
+import json, os
+from urllib.request import Request, urlopen
 
 app = Flask(__name__)
-app.secret_key = "change-this-secret-key"
-DATA_FILE = Path(__file__).with_name("cox_fan_submissions.xlsx")
-HEADERS = ["Submitted At", "Account Username", "Account Link", "What Made You a Cox Fan", "Age"]
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "change-this-secret-key")
+GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwWVUhdXex_Fth2I1Y1Y0ZWoZ1fxqQh6-WMl9CY-QCyc_FKP95su4lUiIVJs1y7bPx20/exec"
+GOOGLE_SCRIPT_SECRET = os.environ.get("GOOGLE_SCRIPT_SECRET", "cox-fc-secret-2026")
 
-def valid_link(value):
-    if not value:
-        return True
-    parsed = urlparse(value)
-    return parsed.scheme in ("http", "https") and bool(parsed.netloc)
+def send_to_google_sheets(payload):
+    payload["secret"] = GOOGLE_SCRIPT_SECRET
+    req = Request(GOOGLE_SCRIPT_URL, data=json.dumps(payload).encode("utf-8"),
+                  headers={"Content-Type": "application/json"}, method="POST")
+    with urlopen(req, timeout=25) as response:
+        result = response.read().decode("utf-8", errors="replace")
+    if "Success" not in result:
+        raise RuntimeError("Google Sheets did not confirm the save")
 
-def save_submission(username, link, reason, age):
-    if DATA_FILE.exists():
-        workbook = load_workbook(DATA_FILE)
-        sheet = workbook.active
-    else:
-        workbook = Workbook()
-        sheet = workbook.active
-        sheet.title = "Submissions"
-        sheet.append(HEADERS)
+@app.route("/")
+def home():
+    return redirect(url_for("application_form"))
 
-    # Also repair the header if the workbook was created/edited manually.
-    if sheet.max_row == 1 and sheet.cell(1, 1).value is None:
-        sheet.append(HEADERS)
-
-    sheet.append([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), username, link, reason, age])
-    workbook.save(DATA_FILE)
-
-@app.route("/", methods=["GET", "POST"])
-def index():
+@app.route("/cox-fc-application-form", methods=["GET", "POST"])
+def application_form():
     if request.method == "POST":
         username = request.form.get("username", "").strip()
         link = request.form.get("account_link", "").strip()
         reason = request.form.get("reason", "").strip()
         age_raw = request.form.get("age", "").strip()
-
         if not username or not reason or not age_raw:
             flash("Please fill in all required fields.", "error")
-            return redirect(url_for("index"))
-
+            return redirect(url_for("application_form"))
         try:
             age = int(age_raw)
             if age < 1 or age > 120:
                 raise ValueError
         except ValueError:
             flash("Please enter a valid age between 1 and 120.", "error")
-            return redirect(url_for("index"))
-
-        if not valid_link(link):
-            flash("Please enter a valid link beginning with http:// or https://.", "error")
-            return redirect(url_for("index"))
-
+            return redirect(url_for("application_form"))
+        if link and not (link.startswith("http://") or link.startswith("https://")):
+            flash("Please enter a valid account link beginning with http:// or https://.", "error")
+            return redirect(url_for("application_form"))
         try:
-            save_submission(username, link, reason, age)
-        except PermissionError:
-            flash("The Excel file is open. Close it and submit again.", "error")
-            return redirect(url_for("index"))
-
+            send_to_google_sheets({"username": username, "account_link": link,
+                                   "reason": reason, "age": age})
+        except Exception:
+            app.logger.exception("Could not save application to Google Sheets")
+            flash("Your application could not be saved. Please try again later.", "error")
+            return redirect(url_for("application_form"))
         return render_template("success.html")
-
     return render_template("index.html")
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
