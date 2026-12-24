@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cox Fan Form</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="card">
+    <div class="eyebrow">COMMUNITY FORM</div>
+    <h1>Cox Fan Form</h1>
+    <p class="intro">Tell us a little about yourself and what made you a Cox fan.</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="notice {{ category }}">{{ message }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="POST">
+      <label for="username">Account username <span>*</span></label>
+      <input id="username" name="username" type="text" placeholder="Enter your username" maxlength="100" required>
+
+      <label for="account_link">Account link</label>
+      <input id="account_link" name="account_link" type="url" placeholder="https://..." maxlength="500">
+
+      <label for="reason">What made you a Cox fan? <span>*</span></label>
+      <textarea id="reason" name="reason" rows="5" placeholder="Tell us your story..." maxlength="2000" required></textarea>
+
+      <label for="age">Age <span>*</span></label>
+      <input id="age" name="age" type="number" min="1" max="120" placeholder="Enter your age" required>
+
+      <button type="submit">Submit response <span>→</span></button>
+    </form>
+    <p class="privacy">Your response will be saved to an Excel file by the site owner.</p>
+  </main>
+</body>
+</html>
